@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Steward — talk to your vault",
   description:
-    "An AI CFO for your Stacks wallet: plain English compiled into FlowVault lock / split / hold flows. You review, you sign.",
+    "An AI CFO for your Stacks wallet: plain English compiled into FlowVault lock / split / hold orders. It only proposes — you always sign.",
 };
 
 export default function RootLayout({
@@ -15,10 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} dark h-full antialiased`}
-    >
+    <html lang="en" className="h-full antialiased">
       <body className="min-h-full">{children}</body>
     </html>
   );

@@ -18,9 +18,9 @@ export function WalletButton({
       <button
         onClick={onDisconnect}
         title="Disconnect"
-        className="glass rounded-full px-4 py-1.5 text-xs font-medium text-[var(--muted)] transition-colors hover:text-white"
+        className="cursor-pointer rounded-full border border-[var(--border)] bg-cream px-4 py-[7px] font-mono text-[11.5px] text-[var(--ink-muted)] transition-colors hover:text-ink"
       >
-        <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--brand)]" />
+        <span className="mr-2 inline-block h-[7px] w-[7px] rounded-full bg-gold" />
         {shortAddress(address)}
       </button>
     );
@@ -29,7 +29,7 @@ export function WalletButton({
     <button
       onClick={onConnect}
       disabled={connecting}
-      className="rounded-full bg-[var(--brand)] px-4 py-1.5 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+      className="cursor-pointer rounded-full bg-gold px-[18px] py-2 font-sans text-[12.5px] font-semibold text-ink transition-opacity hover:opacity-90 disabled:opacity-50"
     >
       {connecting ? "Connecting…" : "Connect wallet"}
     </button>

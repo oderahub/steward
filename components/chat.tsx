@@ -1,9 +1,13 @@
 "use client";
 
 /**
- * The conversation. Assistant tool calls render as inline artifacts:
- *  - propose_flow → a signable FlowCard
- *  - read_vault_state / estimate_block_for_date → small activity chips
+ * The conversation, "editorial fintech / warm paper" treatment.
+ *
+ * Empty state: a cinematic fixed video backdrop (warm-toned paper texture)
+ * behind the whole viewport, with readability overlays and a huge serif
+ * headline. On the first message the film recedes (fade to ~10%, overlays
+ * lift) and the chat sits on calm paper. Assistant tool calls render as
+ * receipt-style parts: activity tag pills, plain text, and the FlowCard.
  */
 import { useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
@@ -12,10 +16,30 @@ import { FlowCard } from "./flow-card";
 import { loadContacts } from "@/lib/contacts";
 import type { FlowPlan } from "@/lib/compile";
 
+/* Placeholder stock clip (see handoff README — swap for a licensed
+   letterpress/gold-ink macro before shipping). Warm-toned via CSS filter. */
+const VIDEO_URL = "https://videos.pexels.com/video-files/4822860/4822860-hd_1920_1080_30fps.mp4";
+const POSTER_URL =
+  "https://images.pexels.com/videos/4822860/black-and-white-background-cool-wallpaper-hd-wallpapers-motion-4822860.jpeg?auto=compress&cs=tinysrgb&h=1080&fit=crop&w=1920";
+const VIDEO_FILTER = "sepia(0.5) saturate(1.6) hue-rotate(-8deg) brightness(1.05) contrast(1.05)";
+
 const SUGGESTIONS = [
-  "Lock 5 USDCx of a 10 USDCx deposit until tomorrow",
-  "What's in my vault right now?",
-  "I got paid 50 USDCx — save 30% for a month, keep the rest liquid",
+  {
+    label: '"Payday: save 30%, pay Ada"',
+    prompt:
+      "I got paid 50 USDCx — save 30% until August, send Ada her 15% cut, keep the rest spendable",
+    rotate: "-1deg",
+  },
+  {
+    label: '"Lock 5 of 10 until tomorrow"',
+    prompt: "Lock 5 USDCx of a 10 USDCx deposit until tomorrow morning",
+    rotate: "0.7deg",
+  },
+  {
+    label: "\"What's in my vault?\"",
+    prompt: "What's in my vault right now?",
+    rotate: "-0.5deg",
+  },
 ];
 
 interface ToolPartLike {
@@ -32,18 +56,123 @@ const TOOL_LABELS: Record<string, { active: string; done: string }> = {
   "tool-propose_flow": { active: "Compiling flow", done: "Compiled flow" },
 };
 
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  return reduced;
+}
+
+function CinematicBackdrop({ receded, reducedMotion }: { receded: boolean; reducedMotion: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    // Some browsers block autoplay until interaction — retry once on first click.
+    const tryPlay = () => videoRef.current?.play().catch(() => {});
+    tryPlay();
+    document.addEventListener("click", tryPlay, { once: true });
+    return () => document.removeEventListener("click", tryPlay);
+  }, []);
+
+  const mediaStyle: React.CSSProperties = {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    filter: VIDEO_FILTER,
+    opacity: receded ? 0.08 : 1,
+    transform: "scale(1.02)",
+    transition: "opacity 1.4s cubic-bezier(0.16,1,0.3,1)",
+  };
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      style={{
+        background: receded ? "transparent" : "#1c1b16",
+        transition: "background 1.2s ease",
+      }}
+      aria-hidden="true"
+    >
+      {reducedMotion ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={POSTER_URL} style={mediaStyle} alt="" />
+      ) : (
+        <video
+          ref={videoRef}
+          className={receded ? "" : "anim-zoom"}
+          style={mediaStyle}
+          src={VIDEO_URL}
+          poster={POSTER_URL}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onCanPlay={() => videoRef.current?.play().catch(() => {})}
+        />
+      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: "linear-gradient(to bottom, rgba(28,27,22,0.05), rgba(28,27,22,0.6))",
+          opacity: receded ? 0 : 1,
+          transition: "opacity 1.2s ease",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: "radial-gradient(ellipse at top, rgba(28,27,22,0.35), transparent 60%)",
+          opacity: receded ? 0 : 1,
+          transition: "opacity 1.2s ease",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: "linear-gradient(to right, rgba(20,18,12,0.4), transparent 55%)",
+          opacity: receded ? 0 : 1,
+          transition: "opacity 1.2s ease",
+        }}
+      />
+    </div>
+  );
+}
+
+function MicPlaceholder() {
+  return (
+    <button
+      type="button"
+      disabled
+      title="Voice commands — coming soon"
+      className="relative mb-0.5 flex h-9 w-9 flex-shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--border)] bg-paper opacity-55"
+    >
+      <span className="relative block h-4 w-3.5">
+        <span className="absolute left-1/2 top-0 h-[11px] w-2 -translate-x-1/2 rounded-[4px] border-[1.5px] border-ink" />
+        <span className="absolute bottom-0 left-1/2 h-1.5 w-[13px] -translate-x-1/2 rounded-b-[7px] border-[1.5px] border-t-0 border-ink" />
+      </span>
+      <span className="absolute -top-[7px] -right-2.5 whitespace-nowrap rounded-full bg-gold px-[5px] py-[2px] font-mono text-[7.5px] font-semibold tracking-[0.03em] text-cream">
+        SOON
+      </span>
+    </button>
+  );
+}
+
 export function Chat({ walletAddress }: { walletAddress: string | null }) {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
   const { messages, sendMessage, status } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    bottomRef.current?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth" });
+  }, [messages, reducedMotion]);
 
   const busy = status === "submitted" || status === "streaming";
+  const isEmpty = messages.length === 0;
 
   const send = (text: string) => {
     const trimmed = text.trim();
@@ -56,7 +185,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
     const p = part as ToolPartLike & { text?: string };
     if (p.type === "text") {
       return (
-        <p key={key} className="whitespace-pre-wrap text-sm leading-relaxed">
+        <p key={key} className="anim-bubble mt-1 max-w-[58ch] whitespace-pre-wrap text-[14.5px] leading-[1.65]">
           {p.text}
         </p>
       );
@@ -65,7 +194,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
       const out = p.output as ProposeOutput | undefined;
       if (out?.ok) return <FlowCard key={key} plan={out.plan} walletAddress={walletAddress} />;
       return (
-        <p key={key} className="my-1 text-xs text-[var(--muted)]">
+        <p key={key} className="my-1 font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
           Plan rejected by the validator — recompiling…
         </p>
       );
@@ -75,7 +204,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
       return (
         <span
           key={key}
-          className="my-1 mr-2 inline-block rounded-full border border-[var(--surface-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted)]"
+          className="anim-tag mb-2 mr-2 inline-block rounded-full border border-[var(--border)] bg-cream px-[11px] py-1 font-mono text-[10.5px] uppercase tracking-[0.05em] text-[rgba(28,27,22,0.55)]"
         >
           {done ? TOOL_LABELS[p.type].done : `${TOOL_LABELS[p.type].active}…`}
         </span>
@@ -85,83 +214,103 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-5 overflow-y-auto pb-6">
-        {messages.length === 0 && (
-          <div className="float-in mt-10 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Tell your vault <span className="gradient-text">what you want</span>
-            </h1>
-            <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
-              Steward compiles plain English into FlowVault lock / split / hold flows on Stacks
-              testnet. It proposes — only you sign.
+    <>
+      <CinematicBackdrop receded={!isEmpty} reducedMotion={reducedMotion} />
+
+      <div className="relative z-[1] flex h-full flex-1 flex-col">
+        {isEmpty ? (
+          <div className="flex flex-1 flex-col justify-center px-2 pb-16 pt-10">
+            <p className="mb-[18px] font-mono text-[11px] uppercase tracking-[0.28em] text-[rgba(251,248,241,0.75)]">
+              Steward · AI CFO for your vault
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <h1
+              className="mb-[22px] max-w-[11.5ch] font-serif font-normal text-cream"
+              style={{
+                fontSize: "clamp(40px, 5.6vw, 68px)",
+                lineHeight: 1.04,
+                textShadow: "0 2px 30px rgba(0,0,0,0.35)",
+              }}
+            >
+              Tell your vault what you want.
+            </h1>
+            <p className="mb-[30px] max-w-[46ch] text-[15px] leading-[1.6] text-[rgba(251,248,241,0.8)]">
+              Say it in plain English. Steward compiles it into a signable FlowVault order — lock,
+              split, hold. It only proposes; you always sign.
+            </p>
+            <div className="flex flex-wrap gap-3">
               {SUGGESTIONS.map((s) => (
                 <button
-                  key={s}
-                  onClick={() => send(s)}
-                  className="glass rounded-full px-3.5 py-1.5 text-xs text-[var(--muted)] transition-colors hover:text-white"
+                  key={s.prompt}
+                  onClick={() => send(s.prompt)}
+                  className="cursor-pointer rounded-[6px] border border-dashed border-gold bg-[rgba(251,248,241,0.92)] px-[15px] py-[9px] font-mono text-xs text-ink transition-transform hover:scale-[1.03]"
+                  style={{ transform: `rotate(${s.rotate})` }}
                 >
-                  {s}
+                  {s.label}
                 </button>
               ))}
             </div>
           </div>
-        )}
-
-        {messages.map((m) => (
-          <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
-            {m.role === "user" ? (
-              <div className="glass max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm">
-                {m.parts.map((part, i) =>
-                  part.type === "text" ? <span key={i}>{part.text}</span> : null,
+        ) : (
+          <div className="flex flex-1 flex-col gap-[18px] overflow-y-auto px-1 pb-6 pt-2">
+            {messages.map((m) => (
+              <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
+                {m.role === "user" ? (
+                  <div className="anim-bubble max-w-[78%] rounded-[14px_14px_3px_14px] border border-[var(--border)] bg-cream px-4 py-[11px] text-sm leading-[1.5]">
+                    {m.parts.map((part, i) =>
+                      part.type === "text" ? <span key={i}>{part.text}</span> : null,
+                    )}
+                  </div>
+                ) : (
+                  <div className="max-w-[92%]">{m.parts.map((part, i) => renderPart(part, i))}</div>
                 )}
               </div>
-            ) : (
-              <div className="max-w-[95%]">{m.parts.map((part, i) => renderPart(part, i))}</div>
-            )}
-          </div>
-        ))}
+            ))}
 
-        {status === "submitted" && (
-          <div className="flex gap-1.5 pl-1">
-            <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-[var(--muted)]" />
-            <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-[var(--muted)]" />
-            <span className="thinking-dot h-1.5 w-1.5 rounded-full bg-[var(--muted)]" />
+            {status === "submitted" && (
+              <div className="flex gap-[5px] pl-0.5">
+                <span className="think-dot h-[5px] w-[5px] rounded-full bg-[rgba(28,27,22,0.4)]" />
+                <span className="think-dot h-[5px] w-[5px] rounded-full bg-[rgba(28,27,22,0.4)]" />
+                <span className="think-dot h-[5px] w-[5px] rounded-full bg-[rgba(28,27,22,0.4)]" />
+              </div>
+            )}
+            <div ref={bottomRef} />
           </div>
         )}
-        <div ref={bottomRef} />
-      </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send(input);
-        }}
-        className="glass flex items-end gap-2 rounded-2xl p-2"
-      >
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send(input);
-            }
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
           }}
-          rows={1}
-          placeholder={walletAddress ? "e.g. save 20 USDCx until August, send 5 to Ada…" : "Connect your wallet, then tell Steward what to do…"}
-          className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
-        />
-        <button
-          type="submit"
-          disabled={busy || !input.trim()}
-          className="rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="mt-auto flex items-end gap-2.5 rounded-xl border border-[var(--border)] bg-cream p-2 pl-4"
         >
-          Send
-        </button>
-      </form>
-    </div>
+          <MicPlaceholder />
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(input);
+              }
+            }}
+            rows={1}
+            placeholder={
+              walletAddress
+                ? "e.g. save 20 USDCx until August, send 5 to Ada…"
+                : "Connect your wallet, then tell Steward what to do…"
+            }
+            className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-ink"
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            className="cursor-pointer rounded-lg bg-gold px-[18px] py-2.5 text-[13px] font-semibold text-ink transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            Send
+          </button>
+        </form>
+      </div>
+    </>
   );
 }

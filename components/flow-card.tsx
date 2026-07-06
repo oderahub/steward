@@ -1,16 +1,15 @@
 "use client";
 
 /**
- * The flow card — the trust surface of the whole app.
+ * The flow card — the trust surface of the whole app, styled as a printed
+ * payment order ("Ledger" variant from the design handoff): cream stock,
+ * FV seal, italic serif memo, dotted-leader rows that print in with a
+ * ~90ms stagger, fine-print raw rules, gold CTA, and a rotated SIGNED ✓
+ * stamp on success.
  *
- * Renders a compiled FlowPlan exactly as it will execute: every amount in
- * micro-precision USDCx, the recipient's full address, the lock block AND its
- * approximate date, plus the raw routing rules behind a toggle. What you see
- * here is what the wallet's post-condition enforces.
- *
- * Signing runs the same two-step Susu proved out: set-routing-rules (skipped
- * when the on-chain rules already match) then deposit, with a willSendEq
- * post-condition capping exactly what leaves the wallet.
+ * Signing logic is unchanged: set-routing-rules (skipped when on-chain rules
+ * already match) then deposit, with a willSendEq post-condition capping
+ * exactly what leaves the wallet.
  */
 import { useState } from "react";
 import type { RoutingRules } from "flowvault-sdk";
@@ -24,13 +23,27 @@ import { shortAddress } from "@/lib/contacts";
 
 export const VAULT_REFRESH_EVENT = "steward:vault-refresh";
 
-function Row({ label, value, sub }: { label: string; value: string; sub?: string }) {
+interface Row {
+  label: string;
+  value: string;
+  sub?: string;
+}
+
+function LedgerRow({ row, index }: { row: Row; index: number }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <span className="text-xs uppercase tracking-wide text-[var(--muted)]">{label}</span>
-      <span className="text-right text-sm">
-        {value}
-        {sub && <span className="ml-2 text-xs text-[var(--muted)]">{sub}</span>}
+    <div
+      className="anim-row flex items-baseline gap-2 py-[7px]"
+      style={{ animationDelay: `${(index * 0.09).toFixed(2)}s` }}
+    >
+      <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
+        {row.label}
+      </span>
+      <span className="leader" />
+      <span className="text-right">
+        <span className="whitespace-nowrap font-mono text-[13px] text-ink">{row.value}</span>
+        {row.sub && (
+          <span className="mt-0.5 block font-mono text-[10.5px] text-[var(--ink-muted)]">{row.sub}</span>
+        )}
       </span>
     </div>
   );
@@ -52,6 +65,29 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
         minute: "2-digit",
       })
     : null;
+
+  const rows: Row[] = [
+    { label: "Deposit", value: `${plan.display.amount} USDCx` },
+    ...(hasSplit
+      ? [
+          {
+            label: "Split → now",
+            value: `${plan.display.split} USDCx`,
+            sub: plan.display.splitAddress ? `to ${shortAddress(plan.display.splitAddress)}` : undefined,
+          },
+        ]
+      : []),
+    ...(hasLock
+      ? [
+          {
+            label: "Lock",
+            value: `${plan.display.lock} USDCx`,
+            sub: `until block ${plan.display.lockUntilBlock.toLocaleString()}${approxUnlock ? ` · ≈ ${approxUnlock}` : ""}`,
+          },
+        ]
+      : []),
+    { label: "Stays liquid", value: `${plan.display.liquid} USDCx` },
+  ];
 
   const sign = async () => {
     if (!walletAddress) {
@@ -92,71 +128,59 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
   };
 
   return (
-    <div className="glass float-in my-2 max-w-md rounded-2xl p-4">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-sm font-medium">{plan.memo}</p>
-        <span className="rounded-full border border-[var(--surface-border)] px-2 py-0.5 text-[10px] uppercase tracking-wide text-[var(--muted)]">
-          flow plan
-        </span>
+    <div className="anim-bubble relative my-2 max-w-[440px] rounded-[3px] border border-[var(--border)] bg-cream px-6 py-[22px] shadow-[0_14px_30px_-18px_rgba(28,27,22,0.35)]">
+      <div className="absolute right-4 top-4 flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] border-gold font-mono text-[9px] font-semibold text-gold">
+        FV
       </div>
 
-      <div className="divide-y divide-[var(--surface-border)]">
-        <Row label="Deposit" value={`${plan.display.amount} USDCx`} />
-        {hasSplit && (
-          <Row
-            label="Split → now"
-            value={`${plan.display.split} USDCx`}
-            sub={plan.display.splitAddress ? `to ${shortAddress(plan.display.splitAddress)}` : undefined}
-          />
-        )}
-        {hasLock && (
-          <Row
-            label="Lock"
-            value={`${plan.display.lock} USDCx`}
-            sub={`until block ${plan.display.lockUntilBlock.toLocaleString()}${approxUnlock ? ` · ≈ ${approxUnlock}` : ""}`}
-          />
-        )}
-        <Row label="Stays liquid" value={`${plan.display.liquid} USDCx`} />
-      </div>
+      <p className="mb-4 mr-10 font-serif text-xl italic text-ink">{plan.memo}</p>
+
+      {rows.map((row, i) => (
+        <LedgerRow key={row.label} row={row} index={i} />
+      ))}
 
       <button
         onClick={() => setShowRaw((s) => !s)}
-        className="mt-2 text-xs text-[var(--muted)] underline-offset-2 hover:underline"
+        className="mt-2.5 cursor-pointer font-mono text-[11px] text-[var(--ink-muted)] underline underline-offset-[3px]"
       >
         {showRaw ? "Hide" : "Show"} raw routing rules
       </button>
       {showRaw && (
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-black/40 p-3 font-mono text-[11px] leading-relaxed text-[var(--muted)]">
+        <pre className="mt-2.5 overflow-x-auto whitespace-pre-wrap rounded-[3px] border border-[var(--border)] bg-[var(--raw-bg)] p-3 font-mono text-[10.5px] leading-[1.6] text-[rgba(28,27,22,0.75)]">
           {JSON.stringify(plan.rules, null, 2)}
         </pre>
       )}
 
-      <div className="mt-3">
+      <div className="mt-4">
         {txId ? (
-          <a
-            href={explorerTx(txId)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-[var(--brand)] hover:underline"
-          >
-            <span>Signed ✓ view on explorer</span>
-          </a>
+          <div className="flex items-center gap-3.5">
+            <span className="anim-stamp inline-block rounded-[4px] border-2 border-gold px-[13px] py-[5px] font-mono text-xs font-semibold tracking-[0.1em] text-gold">
+              SIGNED ✓
+            </span>
+            <a
+              href={explorerTx(txId)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[12.5px] text-gold hover:underline"
+            >
+              View on explorer →
+            </a>
+          </div>
         ) : (
-          <button
-            onClick={sign}
-            disabled={busy || !walletAddress}
-            className="w-full rounded-xl bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            {busy ? "Waiting for wallet…" : walletAddress ? "Review in wallet & sign" : "Connect wallet to sign"}
-          </button>
+          <>
+            <button
+              onClick={sign}
+              disabled={busy || !walletAddress}
+              className="w-full cursor-pointer rounded-[3px] bg-gold p-3 text-[13.5px] font-semibold text-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? "Waiting for wallet…" : walletAddress ? "Review in wallet & sign" : "Connect wallet to sign"}
+            </button>
+            <p className="mt-2.5 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
+              Steward only proposed this. Nothing moves until you sign.
+            </p>
+          </>
         )}
-        {error && <p className="mt-2 text-xs text-[var(--danger)]">{error}</p>}
-        {!txId && (
-          <p className="mt-2 text-[11px] text-[var(--muted)]">
-            Steward only proposed this. Nothing moves until you sign — the wallet enforces the exact
-            amount with a post-condition.
-          </p>
-        )}
+        {error && <p className="mt-2 text-[11.5px] text-[var(--danger)]">{error}</p>}
       </div>
     </div>
   );

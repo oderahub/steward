@@ -1,21 +1,54 @@
 "use client";
 
 /**
- * Live on-chain sidebar: the connected wallet's vault balances, active routing
- * rules, and the address book the agent is allowed to pay. Refreshes after
- * every signed flow (VAULT_REFRESH_EVENT) and on demand.
+ * Sidebar, "passbook" treatment: the vault panel carries the one intentional
+ * gold left-border accent in the whole design; stat figures count in with an
+ * ease-out-cubic ramp on load and after each signed flow. Contacts render as
+ * a ledger of payees with dotted leaders.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchVaultState, microToToken, type VaultState } from "@/lib/flowvault";
+
+/** Micro-units → whole-token number for the count-up (6-decimal display). */
+const toTokenNumber = (micro: number): number => parseFloat(microToToken(micro));
 import { loadContacts, saveContacts, shortAddress, type Contact } from "@/lib/contacts";
 import { explorerAddress } from "@/lib/config";
 import { VAULT_REFRESH_EVENT } from "./flow-card";
 
-function Stat({ label, value }: { label: string; value: string }) {
+function useCountUp(target: number, duration = 1000): number {
+  const [value, setValue] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    from.current = target;
+    if (duration <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setValue(target);
+      return;
+    }
+    let raf: number;
+    const t0 = performance.now();
+    const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / duration);
+      setValue(start + (target - start) * ease(p));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return value;
+}
+
+function Stat({ label, target, color }: { label: string; target: number; color: string }) {
+  const value = useCountUp(target);
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wide text-[var(--muted)]">{label}</p>
-      <p className="mt-0.5 font-mono text-lg">{value}</p>
+      <p className="mb-[3px] font-mono text-[9.5px] uppercase tracking-[0.06em] text-[rgba(28,27,22,0.45)]">
+        {label}
+      </p>
+      <p className="font-mono text-[15px]" style={{ color }}>
+        {value.toFixed(6)}
+      </p>
     </div>
   );
 }
@@ -74,30 +107,32 @@ export function VaultPanel({ address }: { address: string | null }) {
   const lockActive = !!state && state.lockedBalance > 0;
 
   return (
-    <div className="space-y-4">
-      <section className="glass rounded-2xl p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-medium">Your vault</h2>
+    <>
+      <section className="rounded-[3px] border border-l-4 border-[var(--border)] border-l-gold bg-cream px-[22px] py-5">
+        <div className="mb-3.5 flex items-center justify-between">
+          <h2 className="font-serif text-lg italic">Your vault</h2>
           <button
             onClick={refresh}
             disabled={!address || loading}
-            className="text-xs text-[var(--muted)] transition-colors hover:text-white disabled:opacity-40"
+            className="cursor-pointer font-mono text-[10.5px] uppercase tracking-[0.04em] text-[rgba(28,27,22,0.45)] transition-colors hover:text-ink disabled:opacity-40"
           >
             {loading ? "Reading…" : "Refresh"}
           </button>
         </div>
         {!address ? (
-          <p className="text-sm text-[var(--muted)]">Connect a wallet to see live vault state.</p>
+          <p className="text-sm text-[var(--ink-muted)]">Connect a wallet to see live vault state.</p>
         ) : !state ? (
-          <p className="text-sm text-[var(--muted)]">{loading ? "Reading chain state…" : "No vault state yet."}</p>
+          <p className="text-sm text-[var(--ink-muted)]">
+            {loading ? "Reading chain state…" : "No vault state yet."}
+          </p>
         ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2">
-              <Stat label="Total" value={microToToken(state.totalBalance)} />
-              <Stat label="Locked" value={microToToken(state.lockedBalance)} />
-              <Stat label="Liquid" value={microToToken(state.unlockedBalance)} />
+          <>
+            <div className="mb-3.5 grid grid-cols-3 gap-2.5">
+              <Stat label="Total" target={toTokenNumber(state.totalBalance)} color="#1c1b16" />
+              <Stat label="Locked" target={toTokenNumber(state.lockedBalance)} color="#a6701f" />
+              <Stat label="Liquid" target={toTokenNumber(state.unlockedBalance)} color="#6b7c58" />
             </div>
-            <p className="text-[11px] text-[var(--muted)]">
+            <p className="mb-2.5 text-[11.5px] leading-[1.5] text-[rgba(28,27,22,0.55)]">
               {lockActive
                 ? `Locked until block ${state.lockUntilBlock.toLocaleString()} (now ${state.currentBlock.toLocaleString()})`
                 : `Chain tip: block ${state.currentBlock.toLocaleString()}`}
@@ -106,59 +141,63 @@ export function VaultPanel({ address }: { address: string | null }) {
               href={explorerAddress(address)}
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] text-[var(--brand)] hover:underline"
+              className="text-[11.5px] text-gold hover:underline"
             >
               View address on explorer →
             </a>
-          </div>
+          </>
         )}
       </section>
 
-      <section className="glass rounded-2xl p-4">
-        <h2 className="mb-1 text-sm font-medium">Contacts</h2>
-        <p className="mb-3 text-[11px] text-[var(--muted)]">
+      <section className="rounded-[3px] border border-[var(--border)] bg-cream px-[22px] py-5">
+        <h2 className="mb-1 font-serif text-lg italic">Contacts</h2>
+        <p className="mb-3.5 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
           The only addresses Steward is allowed to pay. It never invents one.
         </p>
-        <ul className="space-y-1.5">
-          {contacts.map((c) => (
-            <li key={c.name} className="flex items-center justify-between text-sm">
-              <span>
-                {c.name}
-                <span className="ml-2 font-mono text-[11px] text-[var(--muted)]">{shortAddress(c.address)}</span>
-              </span>
-              <button
-                onClick={() => removeContact(c.name)}
-                className="text-xs text-[var(--muted)] hover:text-[var(--danger)]"
-                aria-label={`Remove ${c.name}`}
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-          {contacts.length === 0 && <li className="text-xs text-[var(--muted)]">None yet.</li>}
-        </ul>
-        <div className="mt-3 space-y-2">
+        {contacts.map((c) => (
+          <div
+            key={c.name}
+            className="flex items-baseline gap-2 border-b border-[var(--border-soft)] py-[7px]"
+          >
+            <span className="whitespace-nowrap text-[13px]">{c.name}</span>
+            <span className="leader-soft" />
+            <span className="whitespace-nowrap font-mono text-[11px] text-[var(--ink-muted)]">
+              {shortAddress(c.address)}
+            </span>
+            <button
+              onClick={() => removeContact(c.name)}
+              className="cursor-pointer font-mono text-[11px] text-[rgba(28,27,22,0.35)] transition-colors hover:text-[var(--danger)]"
+              aria-label={`Remove ${c.name}`}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        {contacts.length === 0 && (
+          <p className="font-mono text-[11px] text-[var(--ink-muted)]">None yet.</p>
+        )}
+        <div className="mt-3.5 space-y-2">
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Name (e.g. Ada)"
-            className="glass w-full rounded-lg px-3 py-1.5 text-sm outline-none"
+            className="w-full rounded-[3px] border border-[var(--border)] bg-paper px-3 py-[7px] text-[13px]"
           />
           <input
             value={newAddress}
             onChange={(e) => setNewAddress(e.target.value)}
             placeholder="Stacks address (ST… / SP…)"
-            className="glass w-full rounded-lg px-3 py-1.5 font-mono text-xs outline-none"
+            className="w-full rounded-[3px] border border-[var(--border)] bg-paper px-3 py-[7px] font-mono text-[11px]"
           />
           <button
             onClick={addContact}
             disabled={!newName.trim() || !newAddress.trim()}
-            className="w-full rounded-lg border border-[var(--surface-border)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors hover:text-white disabled:opacity-40"
+            className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.04em] text-gold-dark transition-colors hover:text-ink disabled:opacity-40"
           >
-            Add contact
+            + Add contact
           </button>
         </div>
       </section>
-    </div>
+    </>
   );
 }
