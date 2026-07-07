@@ -47,8 +47,14 @@ body {
   background: var(--gold);
   color: var(--cream);
 }
-::placeholder {
+/* Sidebar inputs sit on paper (dark placeholder); the composer textarea sits
+   on the dark ink box (cream placeholder). Both here because unlayered rules
+   outrank Tailwind's layered placeholder:* utilities. */
+input::placeholder {
   color: rgba(28, 27, 22, 0.4);
+}
+textarea::placeholder {
+  color: rgba(251, 248, 241, 0.45);
 }
 textarea:focus,
 input:focus,

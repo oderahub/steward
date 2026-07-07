@@ -175,11 +175,11 @@ function MicPlaceholder() {
       type="button"
       disabled
       title="Voice commands — coming soon"
-      className="relative mb-0.5 flex h-9 w-9 flex-shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[var(--border)] bg-paper opacity-55"
+      className="relative mb-0.5 flex h-9 w-9 flex-shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-[rgba(251,248,241,0.3)] bg-[rgba(251,248,241,0.08)] opacity-70"
     >
       <span className="relative block h-4 w-3.5">
-        <span className="absolute left-1/2 top-0 h-[11px] w-2 -translate-x-1/2 rounded-[4px] border-[1.5px] border-ink" />
-        <span className="absolute bottom-0 left-1/2 h-1.5 w-[13px] -translate-x-1/2 rounded-b-[7px] border-[1.5px] border-t-0 border-ink" />
+        <span className="absolute left-1/2 top-0 h-[11px] w-2 -translate-x-1/2 rounded-[4px] border-[1.5px] border-[rgba(251,248,241,0.8)]" />
+        <span className="absolute bottom-0 left-1/2 h-1.5 w-[13px] -translate-x-1/2 rounded-b-[7px] border-[1.5px] border-t-0 border-[rgba(251,248,241,0.8)]" />
       </span>
       <span className="absolute -top-[7px] -right-2.5 whitespace-nowrap rounded-full bg-gold px-[5px] py-[2px] font-mono text-[7.5px] font-semibold tracking-[0.03em] text-cream">
         SOON
@@ -284,7 +284,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
             {messages.map((m) => (
               <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                 {m.role === "user" ? (
-                  <div className="anim-bubble max-w-[78%] rounded-[14px_14px_3px_14px] border border-[var(--border)] bg-[rgba(251,248,241,0.9)] px-4 py-[11px] text-sm leading-[1.5]">
+                  <div className="anim-bubble max-w-[78%] rounded-[14px_14px_3px_14px] border border-[rgba(28,27,22,0.85)] bg-[rgba(28,27,22,0.9)] px-4 py-[11px] text-sm leading-[1.5] text-cream">
                     {m.parts.map((part, i) =>
                       part.type === "text" ? <span key={i}>{part.text}</span> : null,
                     )}
@@ -311,7 +311,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
             e.preventDefault();
             send(input);
           }}
-          className="mt-auto flex items-end gap-2.5 rounded-xl border border-[var(--border)] bg-[rgba(251,248,241,0.92)] p-2 pl-4"
+          className="mt-auto flex items-end gap-2.5 rounded-xl border border-[rgba(28,27,22,0.85)] bg-[rgba(28,27,22,0.92)] p-2 pl-4 shadow-[0_10px_28px_-16px_rgba(28,27,22,0.6)]"
         >
           <MicPlaceholder />
           <textarea
@@ -329,7 +329,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
                 ? "e.g. save 20 USDCx until August, send 5 to Ada…"
                 : "Connect your wallet, then tell Steward what to do…"
             }
-            className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-ink"
+            className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-cream placeholder:text-[rgba(251,248,241,0.45)]"
           />
           <button
             type="submit"
