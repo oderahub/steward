@@ -108,7 +108,7 @@ export function VaultPanel({ address }: { address: string | null }) {
 
   return (
     <>
-      <section className="rounded-[3px] border border-l-4 border-[var(--border)] border-l-gold bg-cream px-[22px] py-5">
+      <section className="rounded-[3px] border border-l-4 border-[var(--border)] border-l-gold bg-[rgba(251,248,241,0.92)] px-[22px] py-5">
         <div className="mb-3.5 flex items-center justify-between">
           <h2 className="font-serif text-lg italic">Your vault</h2>
           <button
@@ -149,7 +149,7 @@ export function VaultPanel({ address }: { address: string | null }) {
         )}
       </section>
 
-      <section className="rounded-[3px] border border-[var(--border)] bg-cream px-[22px] py-5">
+      <section className="rounded-[3px] border border-[var(--border)] bg-[rgba(251,248,241,0.92)] px-[22px] py-5">
         <h2 className="mb-1 font-serif text-lg italic">Contacts</h2>
         <p className="mb-3.5 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
           The only addresses Steward is allowed to pay. It never invents one.

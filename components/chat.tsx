@@ -68,11 +68,34 @@ function CinematicBackdrop({ receded, reducedMotion }: { receded: boolean; reduc
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    // Some browsers block autoplay until interaction — retry once on first click.
-    const tryPlay = () => videoRef.current?.play().catch(() => {});
+    // React doesn't write `muted` as an HTML attribute on first render, which
+    // makes Chrome's autoplay policy block the video — set it imperatively
+    // before playing, and retry once on first interaction as a fallback.
+    const tryPlay = () => {
+      const el = videoRef.current;
+      if (!el) return;
+      el.muted = true;
+      el.defaultMuted = true;
+      el.play().catch(() => {});
+    };
     tryPlay();
     document.addEventListener("click", tryPlay, { once: true });
-    return () => document.removeEventListener("click", tryPlay);
+    // Chrome pauses background/occluded videos (energy saver); resume whenever
+    // we're visible again or the browser paused us without a user gesture.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tryPlay();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const el = videoRef.current;
+    const onPause = () => {
+      if (document.visibilityState === "visible") tryPlay();
+    };
+    el?.addEventListener("pause", onPause);
+    return () => {
+      document.removeEventListener("click", tryPlay);
+      document.removeEventListener("visibilitychange", onVisible);
+      el?.removeEventListener("pause", onPause);
+    };
   }, []);
 
   const mediaStyle: React.CSSProperties = {
@@ -80,7 +103,7 @@ function CinematicBackdrop({ receded, reducedMotion }: { receded: boolean; reduc
     height: "100%",
     objectFit: "cover",
     filter: VIDEO_FILTER,
-    opacity: receded ? 0.08 : 1,
+    opacity: receded ? 0.28 : 1,
     transform: "scale(1.02)",
     transition: "opacity 1.4s cubic-bezier(0.16,1,0.3,1)",
   };
@@ -109,7 +132,13 @@ function CinematicBackdrop({ receded, reducedMotion }: { receded: boolean; reduc
           loop
           playsInline
           preload="metadata"
-          onCanPlay={() => videoRef.current?.play().catch(() => {})}
+          onCanPlay={() => {
+            const el = videoRef.current;
+            if (el) {
+              el.muted = true;
+              el.play().catch(() => {});
+            }
+          }}
         />
       )}
       <div
@@ -255,7 +284,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
             {messages.map((m) => (
               <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                 {m.role === "user" ? (
-                  <div className="anim-bubble max-w-[78%] rounded-[14px_14px_3px_14px] border border-[var(--border)] bg-cream px-4 py-[11px] text-sm leading-[1.5]">
+                  <div className="anim-bubble max-w-[78%] rounded-[14px_14px_3px_14px] border border-[var(--border)] bg-[rgba(251,248,241,0.9)] px-4 py-[11px] text-sm leading-[1.5]">
                     {m.parts.map((part, i) =>
                       part.type === "text" ? <span key={i}>{part.text}</span> : null,
                     )}
@@ -282,7 +311,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
             e.preventDefault();
             send(input);
           }}
-          className="mt-auto flex items-end gap-2.5 rounded-xl border border-[var(--border)] bg-cream p-2 pl-4"
+          className="mt-auto flex items-end gap-2.5 rounded-xl border border-[var(--border)] bg-[rgba(251,248,241,0.92)] p-2 pl-4"
         >
           <MicPlaceholder />
           <textarea
