@@ -20,9 +20,10 @@ import { rulesEqual } from "@/lib/routing";
 import { depositPostCondition } from "@/lib/postconditions";
 import { explorerTx } from "@/lib/config";
 import { shortAddress } from "@/lib/contacts";
-import { rememberMemo } from "@/lib/txlog";
+import { rememberTx } from "@/lib/txlog";
 
 export const VAULT_REFRESH_EVENT = "steward:vault-refresh";
+export const HISTORY_REFRESH_EVENT = "steward:history-refresh";
 
 interface Row {
   label: string;
@@ -200,12 +201,28 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
       });
       setTxId(tx.txId);
       setShowSuccess(true);
-      rememberMemo(tx.txId, plan.memo);
+      // Optimistic record → the history drawer shows this flow as "pending"
+      // immediately, before Hiro indexes it a block later.
+      rememberTx({
+        txId: tx.txId,
+        memo: plan.memo,
+        ts: Date.now(),
+        fn: "deposit",
+        amounts: {
+          deposited: plan.amountMicro,
+          split: plan.rules.splitAmount,
+          locked: plan.rules.lockAmount,
+        },
+      });
       // Broadcast ≠ confirmed: refresh now (mempool) and again as the block
       // lands so wallet/vault balances catch up without a manual refresh.
       window.dispatchEvent(new Event(VAULT_REFRESH_EVENT));
+      window.dispatchEvent(new Event(HISTORY_REFRESH_EVENT));
       for (const delay of [15_000, 45_000, 90_000]) {
-        setTimeout(() => window.dispatchEvent(new Event(VAULT_REFRESH_EVENT)), delay);
+        setTimeout(() => {
+          window.dispatchEvent(new Event(VAULT_REFRESH_EVENT));
+          window.dispatchEvent(new Event(HISTORY_REFRESH_EVENT));
+        }, delay);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Signing failed");

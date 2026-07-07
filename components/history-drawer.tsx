@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { microToToken } from "@/lib/flowvault";
 import { explorerTx } from "@/lib/config";
-import { memoFor } from "@/lib/txlog";
+import { localTxs, memoFor } from "@/lib/txlog";
+import { HISTORY_REFRESH_EVENT } from "./flow-card";
 
 interface Entry {
   txId: string;
@@ -82,7 +83,30 @@ export function HistoryDrawer({
     if (open) load();
   }, [open, load]);
 
+  // A just-signed flow fires this while balances settle; reload so its pending
+  // row flips to confirmed the moment Hiro indexes it.
+  useEffect(() => {
+    const handler = () => load();
+    window.addEventListener(HISTORY_REFRESH_EVENT, handler);
+    return () => window.removeEventListener(HISTORY_REFRESH_EVENT, handler);
+  }, [load]);
+
   if (!open) return null;
+
+  // Merge optimistic local records: any just-signed flow the chain hasn't
+  // indexed yet shows as "pending" at the top, deduped once it confirms.
+  const onChainIds = new Set(entries.map((e) => e.txId));
+  const pending: Entry[] = localTxs()
+    .filter((l) => !onChainIds.has(l.txId))
+    .map((l) => ({
+      txId: l.txId,
+      fn: l.fn,
+      status: "pending",
+      time: new Date(l.ts).toISOString(),
+      block: null,
+      amounts: l.amounts,
+    }));
+  const merged = [...pending, ...entries];
 
   return (
     <div
@@ -110,20 +134,23 @@ export function HistoryDrawer({
         <div className="flex-1 overflow-y-auto px-5 py-3">
           {!address ? (
             <p className="py-6 text-sm text-[var(--ink-muted)]">Connect a wallet first.</p>
-          ) : loading ? (
-            <p className="py-6 font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
-              Reading the chain…
-            </p>
-          ) : error ? (
-            <p className="py-6 text-sm text-[var(--danger)]">{error}</p>
-          ) : entries.length === 0 ? (
-            <p className="py-6 text-sm text-[var(--ink-muted)]">
-              No FlowVault transactions from this wallet yet — compile your first flow and sign it.
-            </p>
+          ) : merged.length === 0 ? (
+            loading ? (
+              <p className="py-6 font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
+                Reading the chain…
+              </p>
+            ) : error ? (
+              <p className="py-6 text-sm text-[var(--danger)]">{error}</p>
+            ) : (
+              <p className="py-6 text-sm text-[var(--ink-muted)]">
+                No FlowVault transactions from this wallet yet — compile your first flow and sign it.
+              </p>
+            )
           ) : (
-            entries.map((e) => {
+            merged.map((e) => {
               const memo = memoFor(e.txId);
               const amounts = amountLine(e.amounts);
+              const isPending = e.status === "pending";
               return (
                 <div key={e.txId} className="border-b border-[var(--border-soft)] py-3">
                   <div className="flex items-baseline justify-between gap-2">
@@ -141,7 +168,11 @@ export function HistoryDrawer({
                   <div className="mt-1 flex items-baseline justify-between gap-2">
                     <span className="font-mono text-[10.5px] text-[var(--ink-muted)]">
                       {e.time ? new Date(e.time).toLocaleString() : "awaiting block"}
-                      {e.block ? ` · block ${e.block.toLocaleString()}` : ""}
+                      {e.block
+                        ? ` · block ${e.block.toLocaleString()}`
+                        : isPending
+                          ? " · awaiting confirmation"
+                          : ""}
                     </span>
                     <a
                       href={explorerTx(e.txId)}
