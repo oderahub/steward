@@ -4,10 +4,10 @@
  * (never silently substituted).
  *
  * Names are queried on the active network first. Real BNS identities live on
- * MAINNET, so on testnet we fall back to the mainnet registry and re-encode
- * the owner's address to its testnet form (same hash160 / same keyholder,
- * different c32 version byte) — and we surface BOTH forms so the user sees
- * exactly what happened before signing.
+ * MAINNET, so on testnet we fall back to the mainnet registry and derive the
+ * corresponding testnet address from the same public key hash (identical
+ * hash160, different c32 version byte) — and we surface BOTH forms so the
+ * user sees exactly what happened before signing.
  */
 import { c32address, c32addressDecode } from "c32check";
 import { HIRO_API, NETWORK } from "./config";
@@ -49,8 +49,8 @@ export async function resolveBnsName(name: string): Promise<BnsResolution> {
   const local = await lookup(HIRO_API, trimmed);
   if (local) return { name: trimmed, address: local, registry: NETWORK as "testnet" | "mainnet" };
 
-  // 2. On testnet, fall back to the mainnet registry and convert the owner
-  //    address to its testnet twin (same keyholder).
+  // 2. On testnet, fall back to the mainnet registry and derive the testnet
+  //    address from the owner's public key hash.
   if (NETWORK === "testnet") {
     const mainnet = await lookup("https://api.hiro.so", trimmed);
     if (mainnet) {

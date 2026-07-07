@@ -127,10 +127,10 @@ export function VaultPanel({ address }: { address: string | null }) {
       </section>
 
       <section className="rounded-[3px] border border-[var(--border)] bg-[rgba(251,248,241,0.92)] px-[22px] py-5">
-        <h2 className="mb-1 font-serif text-lg italic">Pay by name</h2>
+        <h2 className="mb-1 font-serif text-lg italic">Human-readable payments</h2>
         <p className="mb-3 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
-          Steward resolves BNS names to Stacks addresses — never silently. The review card always
-          shows the name and the exact address it resolves to before you sign.
+          Pay people, not hex. Steward resolves names to Stacks addresses — never silently: the
+          review card always shows the name and the exact address it resolves to before you sign.
         </p>
         <div className="flex items-baseline gap-2 py-[5px]">
           <span className="whitespace-nowrap font-mono text-[11px] text-ink">ada.btc</span>

@@ -46,6 +46,14 @@ export interface CompileInput {
    * resolution is never silent.
    */
   splitName?: string | null;
+  /** Which BNS registry resolved the name ("testnet" | "mainnet"), display-only. */
+  splitRegistry?: string | null;
+  /**
+   * The mainnet owner address when the name was found on mainnet and the
+   * routed address is its testnet form (derived from the same public key
+   * hash). Display-only — shown so the conversion is transparent.
+   */
+  splitMainnetAddress?: string | null;
 }
 
 /** JSON-safe plan: what the agent proposes, the card renders, the user signs. */
@@ -73,6 +81,10 @@ export interface FlowPlan {
     splitAddress: string | null;
     /** BNS name the recipient resolved from (shown alongside the address). */
     splitName: string | null;
+    /** Registry the name resolved on ("testnet" | "mainnet"), null for raw addresses. */
+    splitRegistry: string | null;
+    /** Mainnet owner address when the routed address is a converted testnet form. */
+    splitMainnetAddress: string | null;
     lockUntilBlock: number;
     /** ISO date the lock approximately opens (display only), null if no lock. */
     approxUnlock: string | null;
@@ -148,6 +160,8 @@ export function compilePlan(input: CompileInput): FlowPlan {
       liquid: microToToken(liquidMicro),
       splitAddress,
       splitName: splitMicro > 0n ? (input.splitName ?? null) : null,
+      splitRegistry: splitMicro > 0n ? (input.splitRegistry ?? null) : null,
+      splitMainnetAddress: splitMicro > 0n ? (input.splitMainnetAddress ?? null) : null,
       lockUntilBlock,
       approxUnlock:
         lockMicro > 0n

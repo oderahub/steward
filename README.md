@@ -75,6 +75,8 @@ The innovation is not the chatbot.
 
 The innovation is allowing programmable financial behavior to be authored through natural language and compiled into deterministic FlowVault transactions.
 
+Steward is not a replacement for FlowVault — it is an **intent compiler** that expands how users interact with FlowVault. Instead of manually configuring routing rules, users express financial intent, and Steward compiles it into valid, auditable FlowVault transactions.
+
 ---
 
 # How It Works
@@ -241,11 +243,21 @@ You'll need:
 
 > "Pay ada.btc 5 USDCx, ben.btc 3 USDCx, and lock 10 USDCx until Friday."
 
-BNS resolution is never silent: the review card always shows the name **and** the
-exact address it resolves to before you sign. On testnet, names are resolved from
-the testnet registry first; known mainnet identities fall back to the mainnet
-registry and pay the identity's testnet twin address (same keyholder), with both
-forms displayed.
+### Human-readable payments
+
+Steward resolves recipients the way people actually refer to them:
+
+* **Native Stacks BNS lookup** on the active network (`ada.btc` is registered on
+  testnet and resolves natively)
+* **Automatic fallback to mainnet BNS** with transparent address conversion for
+  testing: when a mainnet name is used in the testnet demo, Steward derives the
+  corresponding testnet address from the same public key hash and clearly
+  displays both the original and converted address
+* **Every resolved address is shown before signing** — resolution is never silent
+
+The review card always shows the name **and** the exact address it resolves to,
+plus a validation line (`✓ routing valid · ✓ address resolved · ✓ future lock
+block`) confirming the plan passed the compiler's invariant checks.
 
 ---
 

@@ -26,7 +26,7 @@ export const VAULT_REFRESH_EVENT = "steward:vault-refresh";
 interface Row {
   label: string;
   value: string;
-  sub?: string;
+  subLines?: string[];
 }
 
 function LedgerRow({ row, index }: { row: Row; index: number }) {
@@ -41,12 +41,35 @@ function LedgerRow({ row, index }: { row: Row; index: number }) {
       <span className="leader" />
       <span className="text-right">
         <span className="whitespace-nowrap font-mono text-[13px] text-ink">{row.value}</span>
-        {row.sub && (
-          <span className="mt-0.5 block font-mono text-[10.5px] text-[var(--ink-muted)]">{row.sub}</span>
-        )}
+        {row.subLines?.map((line) => (
+          <span key={line} className="mt-0.5 block font-mono text-[10.5px] text-[var(--ink-muted)]">
+            {line}
+          </span>
+        ))}
       </span>
     </div>
   );
+}
+
+/**
+ * Recipient sub-lines. The mainnet-fallback path is only surfaced when it was
+ * actually used: a native name reads clean; a converted one shows the mainnet
+ * owner, the routed testnet form, and why they correspond.
+ */
+function recipientSubLines(display: FlowPlan["display"]): string[] | undefined {
+  const { splitAddress, splitName, splitRegistry, splitMainnetAddress } = display;
+  if (!splitAddress) return undefined;
+  if (!splitName) return [`to ${shortAddress(splitAddress)}`];
+  if (splitMainnetAddress) {
+    return [
+      `${splitName} · mainnet owner ${shortAddress(splitMainnetAddress)}`,
+      `testnet form ${shortAddress(splitAddress)} · same public key hash`,
+    ];
+  }
+  return [
+    `${splitName} → ${shortAddress(splitAddress)}`,
+    `✓ verified via ${splitRegistry ?? "BNS"} registry`,
+  ];
 }
 
 /** Full-screen "stamped" flash shown the moment a transaction broadcasts. */
@@ -123,11 +146,7 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
             label: "Split → now",
             value: `${plan.display.split} USDCx`,
             // A BNS resolution is never silent: name AND resolved address.
-            sub: plan.display.splitAddress
-              ? plan.display.splitName
-                ? `${plan.display.splitName} · resolves to ${shortAddress(plan.display.splitAddress)}`
-                : `to ${shortAddress(plan.display.splitAddress)}`
-              : undefined,
+            subLines: recipientSubLines(plan.display),
           },
         ]
       : []),
@@ -136,7 +155,9 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
           {
             label: "Lock",
             value: `${plan.display.lock} USDCx`,
-            sub: `until block ${plan.display.lockUntilBlock.toLocaleString()}${approxUnlock ? ` · ≈ ${approxUnlock}` : ""}`,
+            subLines: [
+              `until block ${plan.display.lockUntilBlock.toLocaleString()}${approxUnlock ? ` · ≈ ${approxUnlock}` : ""}`,
+            ],
           },
         ]
       : []),
@@ -193,6 +214,12 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
       {rows.map((row, i) => (
         <LedgerRow key={row.label} row={row} index={i} />
       ))}
+
+      <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.04em] text-[rgba(28,27,22,0.45)]">
+        ✓ routing valid
+        {hasSplit && " · ✓ address resolved"}
+        {hasLock && " · ✓ future lock block"}
+      </p>
 
       <button
         onClick={() => setShowRaw((s) => !s)}

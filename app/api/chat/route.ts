@@ -42,11 +42,13 @@ Hard rules:
   into two sequential flows (divide the deposit sensibly) and propose both, in order.
 - Recipients are BNS names (like ada.btc) or Stacks addresses the user pasted.
   NEVER invent or guess an address. When the user gives a BNS name, resolve it with
-  resolve_bns_name and pass the name as splitName to propose_flow so the card shows
-  BOTH the name and the resolved address — resolution is never silent. If the name
-  was found on the mainnet registry (registry: "mainnet"), tell the user the payment
-  goes to that identity's ${NETWORK} twin address (same keyholder, different network
-  encoding). If a name doesn't resolve, say so and ask for an address.
+  resolve_bns_name and pass the resolution through to propose_flow (splitName,
+  splitRegistry, and splitMainnetAddress when present) so the card shows the name
+  AND the resolved address — resolution is never silent. When the name was found on
+  the mainnet registry, explain briefly: the payment goes to the ${NETWORK} address
+  derived from the same public key hash as the mainnet owner, and both forms appear
+  on the card. Don't mention registries at all for native ${NETWORK} names. If a
+  name doesn't resolve, say so and ask for an address.
 - Never guess block heights. Convert dates with estimate_block_for_date — it needs an
   ISO date, so first turn relative phrases ("tomorrow morning", "in two weeks",
   "Friday") into a concrete ISO date/time yourself using the current date below;
@@ -135,7 +137,7 @@ export async function POST(req: Request) {
 
       resolve_bns_name: tool({
         description:
-          'Resolve a BNS name (e.g. "ada.btc") to a Stacks address on the active network. Tries the active network registry first; on testnet falls back to the mainnet registry and returns the identity\'s testnet twin address (same keyholder). Always resolve names with this tool — never guess. The resolution is shown to the user on the review card.',
+          'Resolve a BNS name (e.g. "ada.btc") to a Stacks address on the active network. Tries the active network registry first; on testnet falls back to the mainnet registry and returns the testnet address derived from the same public key hash (mainnetAddress is included for display). Always resolve names with this tool — never guess. The resolution is shown to the user on the review card.',
         inputSchema: z.object({
           name: z.string().describe('The BNS name to resolve, e.g. "ada.btc"'),
         }),
@@ -170,6 +172,20 @@ export async function POST(req: Request) {
             .describe(
               'BNS name the splitAddress was resolved from (e.g. "ada.btc"), so the card shows both. Null when the user pasted a raw address.',
             ),
+          splitRegistry: z
+            .string()
+            .nullable()
+            .default(null)
+            .describe(
+              'Registry the BNS name resolved on, from resolve_bns_name ("testnet" | "mainnet"). Null for raw addresses.',
+            ),
+          splitMainnetAddress: z
+            .string()
+            .nullable()
+            .default(null)
+            .describe(
+              "mainnetAddress from resolve_bns_name when the name was found on mainnet and converted — shown on the card. Null otherwise.",
+            ),
           lockAmount: z
             .string()
             .default("0")
@@ -196,6 +212,8 @@ export async function POST(req: Request) {
               splitAmount: input.splitAmount,
               splitAddress: input.splitAddress,
               splitName: input.splitName,
+              splitRegistry: input.splitRegistry,
+              splitMainnetAddress: input.splitMainnetAddress,
               lockAmount: input.lockAmount,
               lockUntilBlock: input.lockUntilBlock,
               selfAddress: walletAddress,
