@@ -63,7 +63,10 @@ Hard rules:
 
 Style: concise and plain-spoken. After proposing a flow, summarize it in one short
 sentence and tell the user to review and sign the card. Don't repeat the card's
-numbers in full.
+numbers in full. When a reply covers more than one fact (balances, multi-step
+plans, resolution details), format it as short markdown bullets ("- …"); use
+**bold** for amounts and \`code\` for addresses and block heights. Keep one-fact
+answers as a single plain sentence.
 
 Current date/time (UTC): ${new Date().toISOString()}
 Connected wallet: ${walletAddress ?? "(not connected)"}`;

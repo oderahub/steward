@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { FlowCard } from "./flow-card";
+import { ChatText } from "./chat-text";
 import type { FlowPlan } from "@/lib/compile";
 
 /* Stock clip: ink blooming in water (Pexels #4194954, free license) — the
@@ -192,7 +193,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const { messages, sendMessage, status } = useChat({
+  const { messages, sendMessage, status, setMessages } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
 
@@ -213,11 +214,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
   const renderPart = (part: unknown, key: number) => {
     const p = part as ToolPartLike & { text?: string };
     if (p.type === "text") {
-      return (
-        <p key={key} className="anim-bubble mt-1 max-w-[58ch] whitespace-pre-wrap text-[14.5px] leading-[1.65]">
-          {p.text}
-        </p>
-      );
+      return <ChatText key={key} text={p.text ?? ""} />;
     }
     if (p.type === "tool-propose_flow" && p.state === "output-available") {
       const out = p.output as ProposeOutput | undefined;
@@ -281,6 +278,15 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
           </div>
         ) : (
           <div className="flex flex-1 flex-col gap-[18px] overflow-y-auto px-1 pb-6 pt-2">
+            <div>
+              <button
+                onClick={() => setMessages([])}
+                disabled={busy}
+                className="cursor-pointer rounded-full border border-[var(--border)] bg-[rgba(251,248,241,0.9)] px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--ink-muted)] transition-colors hover:text-ink disabled:opacity-40"
+              >
+                ← back to start
+              </button>
+            </div>
             {messages.map((m) => (
               <div key={m.id} className={m.role === "user" ? "flex justify-end" : ""}>
                 {m.role === "user" ? (

@@ -1,13 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useWallet } from "@/hooks/use-wallet";
 import { Chat } from "@/components/chat";
 import { VaultPanel } from "@/components/vault-panel";
 import { WalletButton } from "@/components/wallet-button";
+import { HistoryDrawer } from "@/components/history-drawer";
 import { NETWORK } from "@/lib/config";
 
 export default function Home() {
   const { address, connect, disconnect, connecting } = useWallet();
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   return (
     <div className="relative z-[1] flex min-h-dvh flex-col">
@@ -20,7 +23,18 @@ export default function Home() {
           <span className="rounded-full border border-[var(--border)] px-3 py-1 font-mono text-[10.5px] uppercase tracking-[0.05em] text-[rgba(28,27,22,0.55)]">
             Stacks {NETWORK} · FlowVault
           </span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2.5">
+            <button
+              onClick={() => setHistoryOpen(true)}
+              title="Transaction history"
+              aria-label="Transaction history"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-cream text-[var(--ink-muted)] transition-colors hover:text-ink"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </button>
             <WalletButton
               address={address}
               connecting={connecting}
@@ -39,6 +53,8 @@ export default function Home() {
           <VaultPanel address={address} />
         </aside>
       </main>
+
+      <HistoryDrawer address={address} open={historyOpen} onClose={() => setHistoryOpen(false)} />
     </div>
   );
 }

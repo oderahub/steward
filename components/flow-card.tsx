@@ -20,6 +20,7 @@ import { rulesEqual } from "@/lib/routing";
 import { depositPostCondition } from "@/lib/postconditions";
 import { explorerTx } from "@/lib/config";
 import { shortAddress } from "@/lib/contacts";
+import { rememberMemo } from "@/lib/txlog";
 
 export const VAULT_REFRESH_EVENT = "steward:vault-refresh";
 
@@ -199,6 +200,7 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
       });
       setTxId(tx.txId);
       setShowSuccess(true);
+      rememberMemo(tx.txId, plan.memo);
       // Broadcast ≠ confirmed: refresh now (mempool) and again as the block
       // lands so wallet/vault balances catch up without a manual refresh.
       window.dispatchEvent(new Event(VAULT_REFRESH_EVENT));
