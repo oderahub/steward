@@ -16,12 +16,12 @@ import { FlowCard } from "./flow-card";
 import { loadContacts } from "@/lib/contacts";
 import type { FlowPlan } from "@/lib/compile";
 
-/* Placeholder stock clip (see handoff README — swap for a licensed
-   letterpress/gold-ink macro before shipping). Warm-toned via CSS filter. */
-const VIDEO_URL = "https://videos.pexels.com/video-files/4822860/4822860-hd_1920_1080_30fps.mp4";
+/* Stock clip: ink blooming in water (Pexels #4194954, free license) — the
+   heavy sepia filter warms the red ink to Steward's ledger-gold. */
+const VIDEO_URL = "https://videos.pexels.com/video-files/4194964/4194964-hd_1280_720_24fps.mp4";
 const POSTER_URL =
-  "https://images.pexels.com/videos/4822860/black-and-white-background-cool-wallpaper-hd-wallpapers-motion-4822860.jpeg?auto=compress&cs=tinysrgb&h=1080&fit=crop&w=1920";
-const VIDEO_FILTER = "sepia(0.5) saturate(1.6) hue-rotate(-8deg) brightness(1.05) contrast(1.05)";
+  "https://images.pexels.com/videos/4194954/pexels-photo-4194954.jpeg?auto=compress&cs=tinysrgb&h=1080&w=1920";
+const VIDEO_FILTER = "sepia(0.85) saturate(1.35) hue-rotate(-18deg) brightness(0.98) contrast(1.06)";
 
 const SUGGESTIONS = [
   {
