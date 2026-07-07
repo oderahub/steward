@@ -84,7 +84,7 @@ function SuccessModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(28,27,22,0.55)] p-6 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(28,27,22,0.78)] p-6 backdrop-blur-[8px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -109,6 +109,10 @@ function SuccessModal({
         >
           View on explorer →
         </a>
+        <p className="mt-3 text-[10.5px] leading-[1.5] text-[var(--ink-muted)]">
+          Confirms on-chain within ~a minute — balances update automatically, and the explorer
+          may take a moment to index the transaction.
+        </p>
         <button
           onClick={onClose}
           className="mt-3 cursor-pointer font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)] hover:text-ink"
@@ -195,7 +199,12 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
       });
       setTxId(tx.txId);
       setShowSuccess(true);
+      // Broadcast ≠ confirmed: refresh now (mempool) and again as the block
+      // lands so wallet/vault balances catch up without a manual refresh.
       window.dispatchEvent(new Event(VAULT_REFRESH_EVENT));
+      for (const delay of [15_000, 45_000, 90_000]) {
+        setTimeout(() => window.dispatchEvent(new Event(VAULT_REFRESH_EVENT)), delay);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Signing failed");
     } finally {

@@ -7,7 +7,7 @@
  * a ledger of payees with dotted leaders.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchVaultState, microToToken, type VaultState } from "@/lib/flowvault";
+import { fetchVaultAndWallet, microToToken, type VaultState } from "@/lib/flowvault";
 import { explorerAddress, NETWORK } from "@/lib/config";
 import { VAULT_REFRESH_EVENT } from "./flow-card";
 
@@ -54,6 +54,7 @@ function Stat({ label, target, color }: { label: string; target: number; color: 
 
 export function VaultPanel({ address }: { address: string | null }) {
   const [state, setState] = useState<VaultState | null>(null);
+  const [walletMicro, setWalletMicro] = useState("0");
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -63,7 +64,9 @@ export function VaultPanel({ address }: { address: string | null }) {
     }
     setLoading(true);
     try {
-      setState(await fetchVaultState(address));
+      const data = await fetchVaultAndWallet(address);
+      setState(data.state);
+      setWalletMicro(data.walletMicro);
     } catch {
       // Keep the last known state; reads are best-effort.
     } finally {
@@ -104,11 +107,16 @@ export function VaultPanel({ address }: { address: string | null }) {
           </p>
         ) : (
           <>
-            <div className="mb-3.5 grid grid-cols-3 gap-2.5">
-              <Stat label="Total" target={toTokenNumber(state.totalBalance)} color="#1c1b16" />
+            <div className="mb-3.5 grid grid-cols-2 gap-x-2.5 gap-y-3">
+              <Stat label="Wallet" target={toTokenNumber(parseInt(walletMicro, 10) || 0)} color="#1c1b16" />
+              <Stat label="Vault total" target={toTokenNumber(state.totalBalance)} color="#1c1b16" />
               <Stat label="Locked" target={toTokenNumber(state.lockedBalance)} color="#a6701f" />
               <Stat label="Liquid" target={toTokenNumber(state.unlockedBalance)} color="#6b7c58" />
             </div>
+            <p className="mb-2.5 text-[10.5px] leading-[1.5] text-[rgba(28,27,22,0.45)]">
+              Splits pay recipients from your wallet, passing through the vault — so a pure split
+              moves your wallet balance, not your vault total.
+            </p>
             <p className="mb-2.5 text-[11.5px] leading-[1.5] text-[rgba(28,27,22,0.55)]">
               {lockActive
                 ? `Locked until block ${state.lockUntilBlock.toLocaleString()} (now ${state.currentBlock.toLocaleString()})`

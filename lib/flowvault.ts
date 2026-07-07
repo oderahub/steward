@@ -45,12 +45,20 @@ export function signingClient(
  * sidesteps both. Returns full VaultState (incl. currentBlock + routingRules).
  */
 export async function fetchVaultState(address: string): Promise<VaultState> {
+  return (await fetchVaultAndWallet(address)).state;
+}
+
+/** Vault state plus the wallet's own USDCx balance (micro-units, string). */
+export async function fetchVaultAndWallet(
+  address: string,
+): Promise<{ state: VaultState; walletMicro: string }> {
   const res = await fetch(`/api/vault/${address}`);
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || "Failed to read vault state");
   }
-  return ((await res.json()) as { state: VaultState }).state;
+  const data = (await res.json()) as { state: VaultState; walletMicro?: string };
+  return { state: data.state, walletMicro: data.walletMicro ?? "0" };
 }
 
 export { tokenToMicro, microToToken, microToNumber };
