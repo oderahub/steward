@@ -8,12 +8,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchVaultState, microToToken, type VaultState } from "@/lib/flowvault";
+import { explorerAddress, NETWORK } from "@/lib/config";
+import { VAULT_REFRESH_EVENT } from "./flow-card";
 
 /** Micro-units → whole-token number for the count-up (6-decimal display). */
 const toTokenNumber = (micro: number): number => parseFloat(microToToken(micro));
-import { loadContacts, saveContacts, shortAddress, type Contact } from "@/lib/contacts";
-import { explorerAddress } from "@/lib/config";
-import { VAULT_REFRESH_EVENT } from "./flow-card";
 
 function useCountUp(target: number, duration = 1000): number {
   const [value, setValue] = useState(0);
@@ -56,11 +55,6 @@ function Stat({ label, target, color }: { label: string; target: number; color: 
 export function VaultPanel({ address }: { address: string | null }) {
   const [state, setState] = useState<VaultState | null>(null);
   const [loading, setLoading] = useState(false);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [newName, setNewName] = useState("");
-  const [newAddress, setNewAddress] = useState("");
-
-  useEffect(() => setContacts(loadContacts()), []);
 
   const refresh = useCallback(async () => {
     if (!address) {
@@ -86,23 +80,6 @@ export function VaultPanel({ address }: { address: string | null }) {
     window.addEventListener(VAULT_REFRESH_EVENT, handler);
     return () => window.removeEventListener(VAULT_REFRESH_EVENT, handler);
   }, [refresh]);
-
-  const addContact = () => {
-    const name = newName.trim();
-    const addr = newAddress.trim();
-    if (!name || !addr) return;
-    const next = [...contacts.filter((c) => c.name !== name), { name, address: addr }];
-    setContacts(next);
-    saveContacts(next);
-    setNewName("");
-    setNewAddress("");
-  };
-
-  const removeContact = (name: string) => {
-    const next = contacts.filter((c) => c.name !== name);
-    setContacts(next);
-    saveContacts(next);
-  };
 
   const lockActive = !!state && state.lockedBalance > 0;
 
@@ -150,53 +127,28 @@ export function VaultPanel({ address }: { address: string | null }) {
       </section>
 
       <section className="rounded-[3px] border border-[var(--border)] bg-[rgba(251,248,241,0.92)] px-[22px] py-5">
-        <h2 className="mb-1 font-serif text-lg italic">Contacts</h2>
-        <p className="mb-3.5 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
-          The only addresses Steward is allowed to pay. It never invents one.
+        <h2 className="mb-1 font-serif text-lg italic">Pay by name</h2>
+        <p className="mb-3 text-[11px] leading-[1.5] text-[var(--ink-muted)]">
+          Steward resolves BNS names to Stacks addresses — never silently. The review card always
+          shows the name and the exact address it resolves to before you sign.
         </p>
-        {contacts.map((c) => (
-          <div
-            key={c.name}
-            className="flex items-baseline gap-2 border-b border-[var(--border-soft)] py-[7px]"
-          >
-            <span className="whitespace-nowrap text-[13px]">{c.name}</span>
-            <span className="leader-soft" />
-            <span className="whitespace-nowrap font-mono text-[11px] text-[var(--ink-muted)]">
-              {shortAddress(c.address)}
-            </span>
-            <button
-              onClick={() => removeContact(c.name)}
-              className="cursor-pointer font-mono text-[11px] text-[rgba(28,27,22,0.35)] transition-colors hover:text-[var(--danger)]"
-              aria-label={`Remove ${c.name}`}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-        {contacts.length === 0 && (
-          <p className="font-mono text-[11px] text-[var(--ink-muted)]">None yet.</p>
-        )}
-        <div className="mt-3.5 space-y-2">
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Name (e.g. Ada)"
-            className="w-full rounded-[3px] border border-[var(--border)] bg-paper px-3 py-[7px] text-[13px]"
-          />
-          <input
-            value={newAddress}
-            onChange={(e) => setNewAddress(e.target.value)}
-            placeholder="Stacks address (ST… / SP…)"
-            className="w-full rounded-[3px] border border-[var(--border)] bg-paper px-3 py-[7px] font-mono text-[11px]"
-          />
-          <button
-            onClick={addContact}
-            disabled={!newName.trim() || !newAddress.trim()}
-            className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.04em] text-gold-dark transition-colors hover:text-ink disabled:opacity-40"
-          >
-            + Add contact
-          </button>
+        <div className="flex items-baseline gap-2 py-[5px]">
+          <span className="whitespace-nowrap font-mono text-[11px] text-ink">ada.btc</span>
+          <span className="leader-soft" />
+          <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+            {NETWORK} registry
+          </span>
         </div>
+        <div className="flex items-baseline gap-2 py-[5px]">
+          <span className="whitespace-nowrap font-mono text-[11px] text-ink">muneeb.btc</span>
+          <span className="leader-soft" />
+          <span className="whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+            mainnet identity
+          </span>
+        </div>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.04em] text-[rgba(28,27,22,0.45)]">
+          ✓ verified before signing
+        </p>
       </section>
     </>
   );

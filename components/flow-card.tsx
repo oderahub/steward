@@ -49,11 +49,60 @@ function LedgerRow({ row, index }: { row: Row; index: number }) {
   );
 }
 
+/** Full-screen "stamped" flash shown the moment a transaction broadcasts. */
+function SuccessModal({
+  plan,
+  txId,
+  onClose,
+}: {
+  plan: FlowPlan;
+  txId: string;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(28,27,22,0.55)] p-6 backdrop-blur-[3px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Transaction signed"
+    >
+      <div
+        className="anim-bubble w-full max-w-[380px] rounded-[3px] border border-[var(--border)] bg-cream px-7 py-8 text-center shadow-[0_24px_60px_-24px_rgba(28,27,22,0.7)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="anim-stamp inline-block rounded-[4px] border-[3px] border-gold px-5 py-2 font-mono text-lg font-semibold tracking-[0.12em] text-gold">
+          SIGNED ✓
+        </span>
+        <p className="mt-5 font-serif text-lg italic text-ink">{plan.memo}</p>
+        <p className="mt-1 font-mono text-[13px] text-[var(--ink-muted)]">
+          {plan.display.amount} USDCx · broadcast to Stacks
+        </p>
+        <a
+          href={explorerTx(txId)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-6 block w-full rounded-[3px] bg-gold p-3 text-[13.5px] font-semibold text-ink transition-opacity hover:opacity-90"
+        >
+          View on explorer →
+        </a>
+        <button
+          onClick={onClose}
+          className="mt-3 cursor-pointer font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)] hover:text-ink"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddress: string | null }) {
   const [busy, setBusy] = useState(false);
   const [txId, setTxId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   const hasSplit = BigInt(plan.rules.splitAmount) > 0n;
   const hasLock = BigInt(plan.rules.lockAmount) > 0n;
@@ -73,7 +122,12 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
           {
             label: "Split → now",
             value: `${plan.display.split} USDCx`,
-            sub: plan.display.splitAddress ? `to ${shortAddress(plan.display.splitAddress)}` : undefined,
+            // A BNS resolution is never silent: name AND resolved address.
+            sub: plan.display.splitAddress
+              ? plan.display.splitName
+                ? `${plan.display.splitName} · resolves to ${shortAddress(plan.display.splitAddress)}`
+                : `to ${shortAddress(plan.display.splitAddress)}`
+              : undefined,
           },
         ]
       : []),
@@ -119,6 +173,7 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
         postConditions: [depositPostCondition(walletAddress, amountMicro)],
       });
       setTxId(tx.txId);
+      setShowSuccess(true);
       window.dispatchEvent(new Event(VAULT_REFRESH_EVENT));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Signing failed");
@@ -182,6 +237,10 @@ export function FlowCard({ plan, walletAddress }: { plan: FlowPlan; walletAddres
         )}
         {error && <p className="mt-2 text-[11.5px] text-[var(--danger)]">{error}</p>}
       </div>
+
+      {showSuccess && txId && (
+        <SuccessModal plan={plan} txId={txId} onClose={() => setShowSuccess(false)} />
+      )}
     </div>
   );
 }

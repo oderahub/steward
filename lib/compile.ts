@@ -40,6 +40,12 @@ export interface CompileInput {
   currentBlock: number;
   /** One-line human description the agent wrote for this flow. */
   memo: string;
+  /**
+   * Human name the split recipient was resolved FROM (BNS name like
+   * "ada.btc"), display-only — the card always shows name AND address so a
+   * resolution is never silent.
+   */
+  splitName?: string | null;
 }
 
 /** JSON-safe plan: what the agent proposes, the card renders, the user signs. */
@@ -65,6 +71,8 @@ export interface FlowPlan {
     lock: string;
     liquid: string;
     splitAddress: string | null;
+    /** BNS name the recipient resolved from (shown alongside the address). */
+    splitName: string | null;
     lockUntilBlock: number;
     /** ISO date the lock approximately opens (display only), null if no lock. */
     approxUnlock: string | null;
@@ -139,6 +147,7 @@ export function compilePlan(input: CompileInput): FlowPlan {
       lock: microToToken(lockMicro),
       liquid: microToToken(liquidMicro),
       splitAddress,
+      splitName: splitMicro > 0n ? (input.splitName ?? null) : null,
       lockUntilBlock,
       approxUnlock:
         lockMicro > 0n

@@ -1,109 +1,260 @@
-# Steward — talk to your vault
+# Steward — Talk to Your Vault
 
-An **AI CFO for your Stacks wallet**: you tell it what you want your money to do
-in plain English, and it compiles that into a
-[FlowVault](https://flow-vault.dev) `lock / split / hold` flow you review and
-sign in your own wallet.
-
-> "I got paid 50 USDCx — save 30% until August, send Ada her 15% cut, keep the
-> rest spendable."
+> **Intent-Based Programmable Finance for FlowVault**
 >
-> → one deposit: `lock 15 → block 215,847 (≈ Aug 1)` · `split 7.5 → SP…ADA` ·
-> `hold 27.5` — rendered as a card, signed by **you**, auditable on the explorer.
+> Describe what you want your money to do in plain English. Steward compiles your intent into secure, verifiable FlowVault routing plans that you review and sign yourself.
 
-Built for the **FlowVault Builder Bounty** · category *Experimental Money
-Behaviors* (AI treasury agents).
+Built for the **FlowVault Builder Bounty** under **Experimental Money Behaviors (AI Treasury Agents)**.
 
 ---
 
-## The thesis
+## Why Steward?
 
-FlowVault gives money a tiny instruction set: at deposit time you can **split**
-to one recipient, **lock** a slice to yourself until a block height, and
-**hold** the rest. Every app so far puts a *form* in front of that instruction
-set — the human still translates "until December" into a block height and
-"Ada's cut" into micro-units, by hand.
+FlowVault gives developers powerful programmable money primitives through **Lock**, **Split**, and **Hold**.
 
-Steward inverts the interface. **The LLM is the compiler, not the executor:**
+However, configuring those primitives still requires users to think like protocol developers:
 
-1. **You speak intent** — amounts, people, dates.
-2. **The agent compiles** — converts dates → blocks, contacts → addresses,
-   percentages → micro-units, and proposes a flow plan.
-3. **Deterministic code validates** — every plan passes through the same
-   invariant checks the contract enforces (`split + lock ≤ amount`, no
-   split-to-self, future lock block…). A hallucinated plan **cannot** reach
-   your wallet; it either validates or bounces back to the agent with a
-   readable error.
-4. **You sign** — the card shows the exact micro-units, the full recipient
-   address, the lock block *and* its approximate date, plus the raw routing
-   rules. The transaction carries a `willSendEq` post-condition, so the chain
-   itself enforces that no more than the displayed amount leaves your wallet.
+* Calculate percentages manually
+* Convert dates into block heights
+* Configure routing rules
+* Enter recipient addresses
+* Understand protocol constraints
 
-The agent **never holds keys, never signs, and cannot move funds.** Its only
-write-shaped ability is *proposing* a plan.
+Steward removes that translation layer.
 
-## FlowVault integration
+Instead of configuring transactions manually, users simply describe **financial intent**.
 
-- Composes the **deployed `flowvault-v2` contract** via `flowvault-sdk` — no
-  custom vault contract.
-- All three primitives, driven by language: time phrases → `lock`, third
-  parties → `split`, the remainder → `hold`.
-- **Multi-recipient lowering:** the contract allows one split recipient per
-  deposit, so "pay Ada and Ben" is compiled into *sequential* deposits with
-  local nonce tracking — the compiler targets the instruction set's
-  constraints the way a real compiler targets a small ISA.
-- Live reads: the agent answers "what's in my vault?" from `get-vault-state`
-  (balances, lock expiry, active rules, chain tip), never from memory.
-- `set-routing-rules` is skipped when the on-chain rules already match the
-  plan (one wallet signature instead of two).
+Steward compiles that intent into valid FlowVault routing plans while preserving FlowVault's security model and requiring explicit wallet approval for every transaction.
 
-## Architecture
+---
 
+## Example
+
+> **You**
+
+> "I got paid 50 USDCx. Save 30% until August, send Ada 15%, keep the rest."
+
+↓
+
+Steward compiles:
+
+* 🔒 Lock **15 USDCx** until block **215,847**
+* 💸 Split **7.5 USDCx** to Ada
+* 💰 Hold **27.5 USDCx**
+
+↓
+
+You review the generated routing plan.
+
+↓
+
+You sign with your wallet.
+
+↓
+
+FlowVault executes the transaction on-chain.
+
+---
+
+## What Makes Steward Different?
+
+Steward is **not** another FlowVault dashboard.
+
+Instead of asking users to manually configure routing rules, Steward introduces **intent-driven programmable finance**.
+
+| Traditional FlowVault Apps     | Steward                          |
+| ------------------------------ | -------------------------------- |
+| Configure routing manually     | Describe financial intent        |
+| Calculate percentages          | Compiler calculates values       |
+| Convert dates to block heights | Compiler estimates block heights |
+| Enter addresses                | BNS names resolved & verified    |
+| Manual forms                   | Conversational planning          |
+| Manual routing                 | Intent compilation               |
+
+The innovation is not the chatbot.
+
+The innovation is allowing programmable financial behavior to be authored through natural language and compiled into deterministic FlowVault transactions.
+
+---
+
+# How It Works
+
+Steward treats AI as a **compiler**, not an executor.
+
+1. User describes financial intent.
+
+2. Steward compiles:
+
+   * Dates → block heights
+   * Percentages → token amounts
+   * BNS names (e.g. `ada.btc`) → STX addresses
+   * Financial intent → FlowVault routing rules
+
+3. Deterministic validation checks:
+
+   * Valid wallet addresses
+   * Future lock blocks
+   * No split-to-self
+   * `split + lock ≤ deposit`
+   * FlowVault routing invariants
+
+4. User reviews the generated routing plan.
+
+5. User signs using their wallet.
+
+The AI never signs transactions and never controls funds.
+
+---
+
+# FlowVault Integration
+
+Steward integrates directly with the deployed **flowvault-v2** contracts through the official **flowvault-sdk**.
+
+Features include:
+
+* ✅ Official FlowVault SDK
+* ✅ Deployed FlowVault contracts
+* ✅ Stacks Testnet
+* ✅ Wallet-signed transactions
+* ✅ Live vault state using `get-vault-state`
+* ✅ Intelligent routing rule reuse
+* ✅ No custom vault contracts
+
+Supported FlowVault routing configurations:
+
+* Lock only
+* Split only
+* Hold only
+* Lock + Split + Hold in a single deposit
+
+### Multi-Recipient Compilation
+
+FlowVault currently supports a single split recipient per deposit.
+
+When a user requests multiple recipients, Steward deterministically lowers that request into multiple valid FlowVault transactions while preserving the intended financial behavior.
+
+Rather than exposing protocol limitations to users, Steward compiles around them the same way a compiler targets a constrained instruction set.
+
+---
+
+# Security Model
+
+Steward never has custody of user assets.
+
+The AI **cannot**:
+
+* Sign transactions
+* Move funds
+* Access private keys
+* Bypass wallet approval
+
+Instead, the AI only proposes routing plans.
+
+Every generated plan passes deterministic validation before reaching the wallet.
+
+Every transaction still requires explicit user approval and is protected by FlowVault and Stacks post-conditions.
+
+---
+
+# Architecture
+
+```text
+                 Natural Language
+                        │
+                        ▼
+               Steward AI Compiler
+                        │
+        ┌───────────────┼────────────────┐
+        │               │                │
+        ▼               ▼                ▼
+ Read Vault State  Estimate Blocks  Compile Routing
+        │               │                │
+        └───────────────┼────────────────┘
+                        ▼
+             Deterministic Validation
+                        │
+                        ▼
+                Review Flow Card
+                        │
+                        ▼
+              Wallet Signature
+                        │
+                        ▼
+              FlowVault v2 (Stacks)
 ```
-you ──► /api/chat  (AI SDK v6 · Vercel AI Gateway)
-            │  tools:
-            │   read_vault_state          ← SDK get-vault-state (server-side)
-            │   estimate_block_for_date   ← chain tip + calibrated block time
-            │   propose_flow              ← compilePlan() = contract invariants
-            ▼
-        flow card (client) ──► your wallet signs ──► set-routing-rules? + deposit
-                                                        │ post-condition: willSendEq
-                                                        ▼
-                                            flowvault-v2 on Stacks testnet
+
+---
+
+# Project Structure
+
+```text
+app/
+ └── api/chat/
+      └── route.ts
+
+components/
+ └── flow-card.tsx
+
+lib/
+ ├── compile.ts
+ ├── blocks.ts
+ └── wallet.ts
 ```
 
-Key files:
+---
 
-- [app/api/chat/route.ts](app/api/chat/route.ts) — the agent (system prompt + 3 tools)
-- [lib/compile.ts](lib/compile.ts) — the LLM↔chain trust boundary
-- [lib/blocks.ts](lib/blocks.ts) — date ↔ block math
-- [components/flow-card.tsx](components/flow-card.tsx) — review + sign surface
-- [lib/wallet.ts](lib/wallet.ts) — non-custodial @stacks/connect signing, nonce
-  tracking across sequential txs
-
-## Run it
+# Getting Started
 
 ```bash
 npm install
-cp .env.example .env.local   # add your AI_GATEWAY_API_KEY
+
+cp .env.example .env.local
+
 npm run dev
 ```
 
-Env vars (see [.env.example](.env.example)):
+Required environment variables:
 
-| var | what |
-|---|---|
-| `AI_GATEWAY_API_KEY` | Vercel AI Gateway key (dashboard → AI Gateway) |
-| `STEWARD_MODEL` | gateway model slug, default `anthropic/claude-sonnet-5` |
-| `NEXT_PUBLIC_FLOWVAULT_NETWORK` | `testnet` (default) |
+| Variable                        | Description                                     |
+| ------------------------------- | ----------------------------------------------- |
+| `AI_GATEWAY_API_KEY`            | Vercel AI Gateway API key                       |
+| `STEWARD_MODEL`                 | AI model (default: `anthropic/claude-sonnet-5`) |
+| `NEXT_PUBLIC_FLOWVAULT_NETWORK` | `testnet`                                       |
 
-You'll need a **testnet** wallet (Leather / Xverse) with STX for fees and
-USDCx to route (faucet available in the FlowVault Telegram group).
+You'll need:
 
-## Try saying
+* Leather or Xverse wallet
+* Testnet STX
+* Testnet USDCx
 
-- "What's in my vault right now?"
-- "Lock 5 of a 10 USDCx deposit until tomorrow morning."
-- "I got paid 50 — save 30% for a month, send 10% to Ada, rest liquid."
-- "Pay Ada 5 and Ben 3, and lock 10 for me until Friday." *(watch it compile
-  two sequential deposits)*
+---
+
+# Example Prompts
+
+> "What's in my vault?"
+
+> "Lock 5 USDCx until tomorrow morning."
+
+> "Save 30% of my next deposit until next month."
+
+> "Send ada.btc 10% and keep the rest liquid."
+
+> "Pay ada.btc 5 USDCx, ben.btc 3 USDCx, and lock 10 USDCx until Friday."
+
+BNS resolution is never silent: the review card always shows the name **and** the
+exact address it resolves to before you sign. On testnet, names are resolved from
+the testnet registry first; known mainnet identities fall back to the mainnet
+registry and pay the identity's testnet twin address (same keyholder), with both
+forms displayed.
+
+---
+
+# Ecosystem Value
+
+Steward demonstrates a new interaction model for programmable finance.
+
+Rather than requiring users to manually configure protocol parameters, Steward allows them to express financial intent in natural language and compiles that intent into secure, auditable FlowVault transactions.
+
+Instead of replacing FlowVault, Steward expands its accessibility by making programmable money easier to use while keeping execution fully transparent, deterministic, and under user control.
+
+Steward showcases how AI agents can safely orchestrate programmable money without ever becoming custodians of user assets.

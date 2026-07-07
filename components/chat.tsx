@@ -13,7 +13,6 @@ import { useEffect, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { FlowCard } from "./flow-card";
-import { loadContacts } from "@/lib/contacts";
 import type { FlowPlan } from "@/lib/compile";
 
 /* Stock clip: ink blooming in water (Pexels #4194954, free license) — the
@@ -25,9 +24,9 @@ const VIDEO_FILTER = "sepia(0.85) saturate(1.35) hue-rotate(-18deg) brightness(0
 
 const SUGGESTIONS = [
   {
-    label: '"Payday: save 30%, pay Ada"',
+    label: '"Payday: save 30%, pay ada.btc"',
     prompt:
-      "I got paid 50 USDCx — save 30% until August, send Ada her 15% cut, keep the rest spendable",
+      "I got paid 50 USDCx — save 30% until August, send ada.btc her 15% cut, keep the rest spendable",
     rotate: "-1deg",
   },
   {
@@ -53,6 +52,7 @@ type ProposeOutput = { ok: true; plan: FlowPlan } | { ok: false; error: string }
 const TOOL_LABELS: Record<string, { active: string; done: string }> = {
   "tool-read_vault_state": { active: "Reading vault state", done: "Read vault state" },
   "tool-estimate_block_for_date": { active: "Estimating block height", done: "Estimated block height" },
+  "tool-resolve_bns_name": { active: "Resolving BNS name", done: "Resolved BNS name" },
   "tool-propose_flow": { active: "Compiling flow", done: "Compiled flow" },
 };
 
@@ -206,7 +206,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
   const send = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || busy) return;
-    sendMessage({ text: trimmed }, { body: { walletAddress, contacts: loadContacts() } });
+    sendMessage({ text: trimmed }, { body: { walletAddress } });
     setInput("");
   };
 
@@ -326,7 +326,7 @@ export function Chat({ walletAddress }: { walletAddress: string | null }) {
             rows={1}
             placeholder={
               walletAddress
-                ? "e.g. save 20 USDCx until August, send 5 to Ada…"
+                ? "e.g. save 20 USDCx until August, send 5 to ada.btc…"
                 : "Connect your wallet, then tell Steward what to do…"
             }
             className="max-h-[120px] flex-1 resize-none bg-transparent py-2 text-sm text-cream placeholder:text-[rgba(251,248,241,0.45)]"

@@ -6,26 +6,23 @@
  * `propose_flow`, which runs the intent through `compilePlan` (the same
  * invariant checks the contract enforces). Valid plans render as a flow card
  * in the chat; the human signs in their own wallet.
+ *
+ * Recipients are identified by BNS name (ada.btc) or a pasted address —
+ * resolution is never silent: the resolved address always appears on the
+ * review card next to the name.
  */
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { readClient } from "@/lib/flowvault";
 import { getCurrentBlock, blockForDate } from "@/lib/blocks";
 import { compilePlan } from "@/lib/compile";
+import { resolveBnsName } from "@/lib/bns";
 import { APPROX_SECONDS_PER_BLOCK, NETWORK, VAULT_CONTRACT_ID } from "@/lib/config";
 import { microToToken } from "flowvault-sdk";
 
 export const maxDuration = 120;
 
-interface Contact {
-  name: string;
-  address: string;
-}
-
-function systemPrompt(walletAddress: string | null, contacts: Contact[]): string {
-  const contactList = contacts.length
-    ? contacts.map((c) => `- ${c.name}: ${c.address}`).join("\n")
-    : "(none saved yet)";
+function systemPrompt(walletAddress: string | null): string {
   return `You are Steward, an AI CFO for the user's Stacks wallet. You compile plain-English
 intent into FlowVault deposit flows on ${NETWORK} (contract ${VAULT_CONTRACT_ID}).
 
@@ -43,9 +40,17 @@ Hard rules:
   transaction happened — only that a plan is ready to sign.
 - One split recipient per deposit. If the user wants to pay two people, compile it
   into two sequential flows (divide the deposit sensibly) and propose both, in order.
-- Never invent or guess a Stacks address. Use the contact list below or an address
-  the user pasted. If you don't have one, ask for it.
-- Never guess block heights. Convert dates with estimate_block_for_date. When you
+- Recipients are BNS names (like ada.btc) or Stacks addresses the user pasted.
+  NEVER invent or guess an address. When the user gives a BNS name, resolve it with
+  resolve_bns_name and pass the name as splitName to propose_flow so the card shows
+  BOTH the name and the resolved address — resolution is never silent. If the name
+  was found on the mainnet registry (registry: "mainnet"), tell the user the payment
+  goes to that identity's ${NETWORK} twin address (same keyholder, different network
+  encoding). If a name doesn't resolve, say so and ask for an address.
+- Never guess block heights. Convert dates with estimate_block_for_date — it needs an
+  ISO date, so first turn relative phrases ("tomorrow morning", "in two weeks",
+  "Friday") into a concrete ISO date/time yourself using the current date below;
+  only ask the user when the phrase is genuinely ambiguous. When you
   mention a lock, state both the block and the approximate date, and remind the user
   the date is an estimate (~${APPROX_SECONDS_PER_BLOCK}s per block) while the block is exact.
 - Before proposing, if you need balances or current rules, call read_vault_state.
@@ -58,25 +63,22 @@ Style: concise and plain-spoken. After proposing a flow, summarize it in one sho
 sentence and tell the user to review and sign the card. Don't repeat the card's
 numbers in full.
 
-Connected wallet: ${walletAddress ?? "(not connected)"}
-Saved contacts:
-${contactList}`;
+Current date/time (UTC): ${new Date().toISOString()}
+Connected wallet: ${walletAddress ?? "(not connected)"}`;
 }
 
 export async function POST(req: Request) {
   const body = (await req.json()) as {
     messages: UIMessage[];
     walletAddress?: string | null;
-    contacts?: Contact[];
   };
   const walletAddress = body.walletAddress ?? null;
-  const contacts = body.contacts ?? [];
 
   const result = streamText({
     model: process.env.STEWARD_MODEL || "anthropic/claude-sonnet-5",
-    system: systemPrompt(walletAddress, contacts),
+    system: systemPrompt(walletAddress),
     messages: await convertToModelMessages(body.messages),
-    stopWhen: stepCountIs(8),
+    stopWhen: stepCountIs(10),
     tools: {
       read_vault_state: tool({
         description:
@@ -131,6 +133,22 @@ export async function POST(req: Request) {
         },
       }),
 
+      resolve_bns_name: tool({
+        description:
+          'Resolve a BNS name (e.g. "ada.btc") to a Stacks address on the active network. Tries the active network registry first; on testnet falls back to the mainnet registry and returns the identity\'s testnet twin address (same keyholder). Always resolve names with this tool — never guess. The resolution is shown to the user on the review card.',
+        inputSchema: z.object({
+          name: z.string().describe('The BNS name to resolve, e.g. "ada.btc"'),
+        }),
+        execute: async ({ name }) => {
+          try {
+            const r = await resolveBnsName(name);
+            return { ok: true, ...r };
+          } catch (e) {
+            return { ok: false, error: e instanceof Error ? e.message : "BNS resolution failed" };
+          }
+        },
+      }),
+
       propose_flow: tool({
         description:
           "Compile a deposit intent into a validated FlowVault flow plan. The app renders the returned plan as a card the user can review and sign — this does NOT execute anything. Amounts are whole USDCx strings. If validation fails you get a readable error back: fix the plan and re-propose.",
@@ -145,6 +163,13 @@ export async function POST(req: Request) {
             .nullable()
             .default(null)
             .describe("Stacks address receiving the split (required when splitAmount > 0)"),
+          splitName: z
+            .string()
+            .nullable()
+            .default(null)
+            .describe(
+              'BNS name the splitAddress was resolved from (e.g. "ada.btc"), so the card shows both. Null when the user pasted a raw address.',
+            ),
           lockAmount: z
             .string()
             .default("0")
@@ -158,7 +183,7 @@ export async function POST(req: Request) {
             ),
           memo: z
             .string()
-            .describe('One short line describing the flow in the user\'s terms, e.g. "Payday: save 30%, pay Ada her cut"'),
+            .describe('One short line describing the flow in the user\'s terms, e.g. "Payday: save 30%, pay ada.btc"'),
         }),
         execute: async (input) => {
           if (!walletAddress) {
@@ -170,6 +195,7 @@ export async function POST(req: Request) {
               amount: input.amount,
               splitAmount: input.splitAmount,
               splitAddress: input.splitAddress,
+              splitName: input.splitName,
               lockAmount: input.lockAmount,
               lockUntilBlock: input.lockUntilBlock,
               selfAddress: walletAddress,
